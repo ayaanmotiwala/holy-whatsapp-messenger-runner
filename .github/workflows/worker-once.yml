@@ -1,0 +1,47 @@
+name: HOLY messenger maintenance
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: holy-messenger-worker
+  cancel-in-progress: false
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - name: Check out private application
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          repository: ayaanmotiwala/holy-whatsapp-messenger
+          ssh-key: ${{ secrets.PRIVATE_REPO_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install production dependencies
+        run: npm ci --omit=dev
+
+      - name: Create protected runtime environment
+        shell: bash
+        run: |
+          umask 077
+          printf '%s' "${{ secrets.PRODUCTION_ENV_FILE }}" > .env
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Reconcile and send due messages
+        run: npm run worker:once
