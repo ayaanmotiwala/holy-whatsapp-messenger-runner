@@ -36,9 +36,12 @@ jobs:
 
       - name: Create protected runtime environment
         shell: bash
+        env:
+          PRODUCTION_ENV_FILE: ${{ secrets.PRODUCTION_ENV_FILE }}
         run: |
           umask 077
-          printf '%s' "${{ secrets.PRODUCTION_ENV_FILE }}" > .env
+          test -n "$PRODUCTION_ENV_FILE"
+          printf '%s' "$PRODUCTION_ENV_FILE" > .env
 
       - name: Generate Prisma client
         run: npx prisma generate
